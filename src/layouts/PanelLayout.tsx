@@ -35,14 +35,23 @@ export function PanelLayout() {
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-4 py-3 md:block md:py-5">
           <span className="font-display text-2xl font-bold">Turnero</span>
-          <button
-            type="button"
-            aria-label="Cambiar tema"
-            onClick={() => setTema(tema === 'claro' ? 'oscuro' : 'claro')}
-            className="rounded-lg p-2 text-mute hover:bg-sunken md:hidden"
-          >
-            {tema === 'claro' ? <Moon size={18} /> : <Sun size={18} />}
-          </button>
+          {/* En el celular el pie del menú no se ve: las mismas acciones van acá, como íconos. */}
+          <div className="flex gap-1 md:hidden">
+            <a href="/reservas" aria-label="Página de reservas" className="rounded-lg p-2 text-mute hover:bg-sunken">
+              <CalendarDays size={18} />
+            </a>
+            <button
+              type="button"
+              aria-label="Cambiar tema"
+              onClick={() => setTema(tema === 'claro' ? 'oscuro' : 'claro')}
+              className="rounded-lg p-2 text-mute hover:bg-sunken"
+            >
+              {tema === 'claro' ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
+            <button type="button" aria-label="Salir del panel" onClick={() => void salirDelPanel()} className="rounded-lg p-2 text-mute hover:bg-sunken">
+              <LogOut size={18} />
+            </button>
+          </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:pb-0" aria-label="Panel">
           {NAV.map(({ to, label, Icon }) => (

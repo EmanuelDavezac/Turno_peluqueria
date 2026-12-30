@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { MEDIOS, MEDIO_LABEL, type Medio } from '@/domain/caja';
+import { MEDIOS_ACTIVOS, MEDIO_LABEL, type Medio } from '@/domain/caja';
 import { formatARS } from '@/lib/format';
 
 /** Cobro de un servicio: medio de pago y monto. */
@@ -42,7 +42,7 @@ export function CobroDialog({ abierto, titulo, detalle, montoInicial, onConfirma
       <div className="mt-4">
         <p className="mb-1 text-sm font-medium">Medio de pago</p>
         <div className="grid grid-cols-2 gap-2">
-          {MEDIOS.map((m) => (
+          {MEDIOS_ACTIVOS.map((m) => (
             <button
               key={m}
               type="button"

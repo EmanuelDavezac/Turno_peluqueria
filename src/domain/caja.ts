@@ -4,6 +4,9 @@ export type Medio = Cobro['medio'];
 
 export const MEDIOS: Medio[] = ['efectivo', 'transferencia', 'mercadopago', 'debito'];
 
+/** Con los que se cobra hoy. Los otros quedan solo para mostrar cobros ya registrados. */
+export const MEDIOS_ACTIVOS: Medio[] = ['efectivo', 'transferencia'];
+
 export const MEDIO_LABEL: Record<Medio, string> = {
   efectivo: 'Efectivo',
   transferencia: 'Transferencia',

@@ -6,7 +6,7 @@ import { AvisoError, Pantalla } from '@/components/EstadoCarga';
 import { describirError } from '@/data/errores';
 import { useHoy } from '@/data/local/store';
 import { useCaja, type CajaVista } from '@/data/useCaja';
-import { MEDIOS, MEDIO_LABEL, totalesCaja } from '@/domain/caja';
+import { MEDIOS, MEDIOS_ACTIVOS, MEDIO_LABEL, totalesCaja } from '@/domain/caja';
 import { fechaLarga, formatARS } from '@/lib/format';
 
 export function CajaPage() {
@@ -43,6 +43,8 @@ function CajaContenido({ fecha, c }: { fecha: string; c: CajaVista }) {
 
   const del = cobros.filter((x) => x.fecha === fecha).sort((a, b) => a.hora.localeCompare(b.hora));
   const t = totalesCaja(cobros, fecha);
+  // Un medio dado de baja aparece solo si ese día tiene plata: así el detalle siempre suma el total.
+  const medios = MEDIOS.filter((m) => MEDIOS_ACTIVOS.includes(m) || t.porMedio[m] > 0);
 
   const confirmarCierre = async () => {
     if (guardando) return;
@@ -61,8 +63,8 @@ function CajaContenido({ fecha, c }: { fecha: string; c: CajaVista }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {MEDIOS.map((m) => (
+      <div className="grid grid-cols-2 gap-3 md:grid-flow-col md:grid-cols-none md:auto-cols-fr">
+        {medios.map((m) => (
           <div key={m} className="rounded-xl border border-line bg-surface p-3">
             <p className="text-xs text-mute">{MEDIO_LABEL[m]}</p>
             <p className="mt-1 text-lg font-bold tabular-nums">{formatARS(t.porMedio[m])}</p>
@@ -124,7 +126,7 @@ function CajaContenido({ fecha, c }: { fecha: string; c: CajaVista }) {
           </div>
         )}
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-          {MEDIOS.map((m) => (
+          {medios.map((m) => (
             <li key={m} className="flex justify-between px-3 py-2">
               <span>{MEDIO_LABEL[m]}</span>
               <span className="font-semibold tabular-nums">{formatARS(t.porMedio[m])}</span>
