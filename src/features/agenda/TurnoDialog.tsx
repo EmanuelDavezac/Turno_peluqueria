@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { WhatsAppBubble } from '@/components/WhatsAppBubble';
+import { BotonWhatsApp } from '@/components/BotonWhatsApp';
 import { AvisoError } from '@/components/EstadoCarga';
 import { describirError } from '@/data/errores';
 import type { AgendaVista } from '@/data/useAgendaDia';
 import { armarMensaje } from '@/domain/recordatorio';
+import { mensajeCancelacion } from '@/domain/whatsapp';
 import { fechaLarga, formatARS } from '@/lib/format';
 import { CobroDialog } from '@/features/caja/CobroDialog';
 
@@ -22,7 +23,7 @@ export function TurnoDialog({ turnoId, agenda, onCerrar }: { turnoId: string | n
   const { turnos, clientes, servicios, profesionales, local, plantilla, setEstadoTurno, cobrarTurno } = agenda;
   const [cobrando, setCobrando] = useState(false);
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
-  const [recordatorio, setRecordatorio] = useState<string | null>(null);
+  const [recienCancelado, setRecienCancelado] = useState(false);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -36,19 +37,19 @@ export function TurnoDialog({ turnoId, agenda, onCerrar }: { turnoId: string | n
   const cerrar = () => {
     setCobrando(false);
     setConfirmandoCancelar(false);
-    setRecordatorio(null);
+    setRecienCancelado(false);
     setError('');
     onCerrar();
   };
 
   /** Corre el cambio en el servidor: si sale bien cierra; si falla, deja el diálogo abierto con el motivo. */
-  const hacer = async (accion: () => Promise<void>) => {
+  const hacer = async (accion: () => Promise<void>, alTerminar: () => void = cerrar) => {
     if (ocupado) return;
     setError('');
     setOcupado(true);
     try {
       await accion();
-      cerrar();
+      alTerminar();
     } catch (e) {
       setError(describirError(e));
     } finally {
@@ -56,13 +57,16 @@ export function TurnoDialog({ turnoId, agenda, onCerrar }: { turnoId: string | n
     }
   };
 
-  const reenviar = () =>
-    setRecordatorio(
-      armarMensaje(plantilla, {
-        nombre: (cliente?.nombre ?? '').split(' ')[0], local: local.nombre, dia: fechaLarga(t.fecha),
-        hora: t.hora, profesional: prof?.nombre ?? '',
-      }),
-    );
+  const recordatorio = () =>
+    armarMensaje(plantilla, {
+      nombre: (cliente?.nombre ?? '').split(' ')[0], local: local.nombre, dia: fechaLarga(t.fecha),
+      hora: t.hora, profesional: prof?.nombre ?? '',
+    });
+  const avisoCancelacion = () =>
+    mensajeCancelacion({
+      nombre: cliente?.nombre ?? '', local: local.nombre, dia: fechaLarga(t.fecha), hora: t.hora,
+      link: `${window.location.origin}/reservas`,
+    });
 
   return (
     <>
@@ -75,10 +79,10 @@ export function TurnoDialog({ turnoId, agenda, onCerrar }: { turnoId: string | n
           <div className="flex justify-between gap-4"><dt className="text-mute">Estado</dt><dd className="font-semibold">{ESTADO[t.estado]}</dd></div>
         </dl>
 
-        {recordatorio && (
-          <div className="mt-4 space-y-1">
-            <WhatsAppBubble mensaje={recordatorio} hora="ahora" />
-            <p className="text-xs text-mute">Recordatorio enviado (simulado).</p>
+        {(recienCancelado || t.estado === 'cancelado') && (
+          <div className="mt-4 space-y-2">
+            <p role="status" className="text-sm font-medium">Turno cancelado. Avisale al cliente:</p>
+            <BotonWhatsApp numero={cliente?.whatsapp ?? ''} mensaje={avisoCancelacion()} texto="Avisar por WhatsApp" className="w-full" />
           </div>
         )}
 
@@ -97,7 +101,13 @@ export function TurnoDialog({ turnoId, agenda, onCerrar }: { turnoId: string | n
               <Button variante="ghost" disabled={ocupado} onClick={() => setConfirmandoCancelar(false)}>
                 No, volver
               </Button>
-              <Button variante="danger" disabled={ocupado} onClick={() => void hacer(() => setEstadoTurno(t.id, 'cancelado'))}>
+              <Button variante="danger" disabled={ocupado} onClick={() =>
+                  void hacer(() => setEstadoTurno(t.id, 'cancelado'), () => {
+                    setConfirmandoCancelar(false);
+                    setRecienCancelado(true);
+                  })
+                }
+              >
                 {ocupado ? 'Guardando…' : 'Sí, cancelar'}
               </Button>
             </div>
@@ -112,9 +122,7 @@ export function TurnoDialog({ turnoId, agenda, onCerrar }: { turnoId: string | n
               </Button>
             )}
             <Button disabled={ocupado} onClick={() => setCobrando(true)}>Cobrar</Button>
-            <Button variante="ghost" onClick={reenviar} disabled={!cliente?.whatsapp || ocupado}>
-              Reenviar recordatorio
-            </Button>
+            {cliente?.whatsapp && <BotonWhatsApp numero={cliente.whatsapp} mensaje={recordatorio()} texto="Enviar recordatorio" />}
             <Button variante="ghost" disabled={ocupado} onClick={() => void hacer(() => setEstadoTurno(t.id, 'ausente'))}>
               No vino
             </Button>

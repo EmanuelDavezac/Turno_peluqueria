@@ -10,14 +10,14 @@ import { useHoy } from '@/data/local/store';
 import { useAgendaDia } from '@/data/useAgendaDia';
 import { useHorarios, type HorariosVista } from '@/data/useHorarios';
 import { getDia } from '@/domain/getDia';
-import { MODALIDAD_CLASES, MODALIDAD_LABEL, formatFranjas, permiteTurnos } from '@/domain/modalidad';
+import { MODALIDAD_CLASES, MODALIDAD_LABEL, formatFranjas } from '@/domain/modalidad';
 import type { DiaResuelto, Franja, Modalidad } from '@/domain/types';
 import { FranjasEditor } from '@/features/horarios/FranjasEditor';
 import { GrillaTurnos } from './GrillaTurnos';
 
 const ABRIBLES: Modalidad[] = ['turnos', 'llegada', 'mixto'];
 
-function DiaCerrado({ fecha, motivo, addExcepcion }: { fecha: string; motivo?: string; addExcepcion: HorariosVista['addExcepcion'] }) {
+function DiaCerrado({ fecha, motivo, addExcepciones }: { fecha: string; motivo?: string; addExcepciones: HorariosVista['addExcepciones'] }) {
   const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -55,7 +55,7 @@ function DiaCerrado({ fecha, motivo, addExcepcion }: { fecha: string; motivo?: s
               setError(null);
               setGuardando(true);
               try {
-                await addExcepcion({ fecha, modalidad, franjas, motivo: 'Abierto manualmente' });
+                await addExcepciones([{ fecha, modalidad, franjas, motivo: 'Abierto manualmente' }]);
                 setAbierto(false);
               } catch (e) {
                 setError(describirError(e));
@@ -103,17 +103,18 @@ function AgendaContenido({ h }: { h: HorariosVista }) {
         </p>
       </header>
 
-      {dia.modalidad === 'cerrado' && <DiaCerrado fecha={fecha} motivo={dia.excepcion?.motivo} addExcepcion={h.addExcepcion} />}
+      {dia.modalidad === 'cerrado' && <DiaCerrado fecha={fecha} motivo={dia.excepcion?.motivo} addExcepciones={h.addExcepciones} />}
 
       {(dia.modalidad === 'llegada' || dia.modalidad === 'mixto') && (
         <p className="rounded-xl border border-dashed border-line p-4 text-sm text-mute">
           {dia.modalidad === 'llegada'
-            ? 'Este día se atiende por orden de llegada, sin turnos: no hay nada para gestionar acá.'
+            ? 'Este día se atiende por orden de llegada, sin sacar turnos.'
             : 'Este día también se atiende sin turno, por orden de llegada. Acá se ven solo los turnos reservados.'}
         </p>
       )}
 
-      {permiteTurnos(dia.modalidad) && <AgendaDia key={dia.fecha} dia={dia} hoy={hoy} />}
+      {/* Siempre: un día cerrado o por llegada puede tener turnos tomados antes del cambio. */}
+      <AgendaDia key={dia.fecha} dia={dia} hoy={hoy} />
     </div>
   );
 }

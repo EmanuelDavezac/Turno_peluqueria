@@ -1,5 +1,6 @@
 import type { ConfigDia, DiaSemana, Excepcion, Franja, Modalidad, Turno } from '@/domain/types';
 import { supabase } from './client';
+import { leerTodo } from './paginar';
 import { aExcepcion, aSemana, aTurno, type FilaExcepcion, type FilaSemana, type FilaTurno } from './mapeo';
 
 /** Una escritura que no tocó ninguna fila es un fallo (RLS filtra en silencio): nunca se muestra como éxito. */
@@ -24,16 +25,19 @@ export async function guardarDia(dia: DiaSemana, cambios: { modalidad?: Modalida
   if (!data?.length) throw SIN_PERMISO;
 }
 
-/** Una sola excepción por fecha: la nueva reemplaza a la anterior (igual que en el modo local). */
-export async function crearExcepcion(e: Omit<Excepcion, 'id'>): Promise<Excepcion> {
+/** Una sola excepción por fecha: la nueva reemplaza a la anterior (igual que en el modo local). Se guardan todas o ninguna. */
+export async function crearExcepciones(es: Omit<Excepcion, 'id'>[]): Promise<Excepcion[]> {
+  const filas = es.map((e) => ({ fecha: e.fecha, modalidad: e.modalidad, franjas: e.franjas, motivo: e.motivo ?? null }));
   const { data, error } = await supabase
     .from('excepciones')
-    .upsert({ fecha: e.fecha, modalidad: e.modalidad, franjas: e.franjas, motivo: e.motivo ?? null }, { onConflict: 'fecha' })
-    .select('id, fecha, modalidad, franjas, motivo')
-    .single();
+    .upsert(filas, { onConflict: 'fecha' })
+    .select('id, fecha, modalidad, franjas, motivo');
   if (error) throw error;
-  return aExcepcion(data as FilaExcepcion);
+  if (!data?.length) throw SIN_PERMISO;
+  return (data as FilaExcepcion[]).map(aExcepcion);
 }
+
+export const crearExcepcion = async (e: Omit<Excepcion, 'id'>): Promise<Excepcion> => (await crearExcepciones([e]))[0];
 
 export async function borrarExcepcion(id: string): Promise<void> {
   const { data, error } = await supabase.from('excepciones').delete().eq('id', id).select('id');
@@ -41,15 +45,29 @@ export async function borrarExcepcion(id: string): Promise<void> {
   if (!data?.length) throw SIN_PERMISO;
 }
 
-/** Turnos vivos de hoy en adelante: los que podría pisar un cambio de modalidad (regla 8). */
-export async function turnosVivos(hoy: string): Promise<Turno[]> {
-  const { data, error } = await supabase
-    .from('turnos')
-    .select('id, fecha, hora, profesional_id, servicio_id, cliente_id, estado, origen')
-    .gte('fecha', hoy)
-    .in('estado', ['reservado', 'llego']);
+export async function borrarExcepciones(desde: string, hasta: string): Promise<void> {
+  const { data, error } = await supabase.from('excepciones').delete().gte('fecha', desde).lte('fecha', hasta).select('id');
   if (error) throw error;
-  return (data as FilaTurno[]).map(aTurno);
+  if (!data?.length) throw SIN_PERMISO;
+}
+
+export type TurnoConContacto = Turno & { nombre: string; whatsapp: string };
+
+/** Turnos vivos de hoy en adelante, con los datos para avisarle al cliente (regla 8). */
+export async function turnosVivos(hoy: string): Promise<TurnoConContacto[]> {
+  const filas = await leerTodo<unknown>((desde, hasta) =>
+    supabase
+      .from('turnos')
+      .select('id, fecha, hora, profesional_id, servicio_id, cliente_id, estado, origen, duracion_min, clientes(nombre, whatsapp)')
+      .gte('fecha', hoy)
+      .in('estado', ['reservado', 'llego'])
+      .order('fecha')
+      .order('id')
+      .range(desde, hasta),
+  );
+  return (filas as (FilaTurno & { clientes: { nombre: string; whatsapp: string } | null })[]).map((f) => ({
+    ...aTurno(f), nombre: f.clientes?.nombre ?? 'Cliente', whatsapp: f.clientes?.whatsapp ?? '',
+  }));
 }
 
 export async function cancelarTurnos(ids: string[]): Promise<void> {

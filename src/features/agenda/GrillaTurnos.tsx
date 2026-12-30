@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useAhora } from '@/data/local/store';
 import type { AgendaVista } from '@/data/useAgendaDia';
 import { PASO_MIN, bloqueosDelDia, hayChoque } from '@/domain/disponibilidad';
+import { cabeEnElDia } from '@/domain/impacto';
+import { permiteTurnos } from '@/domain/modalidad';
 import type { DiaResuelto, Turno } from '@/domain/types';
 import { fromMin, toMin } from '@/lib/horas';
 import { NuevoTurnoDialog } from './NuevoTurnoDialog';
@@ -41,11 +43,33 @@ export function GrillaTurnos({ dia, hoy, agenda }: { dia: DiaResuelto; hoy: stri
   for (let m = Math.ceil(inicio / 30) * 30; m <= fin; m += 30) marcas.push(m);
 
   const duracion = (t: Turno) => t.duracionMin ?? servicios.find((s) => s.id === t.servicioId)?.duracionMin ?? PASO_MIN;
+  // Lo que la grilla no puede dibujar (día sin turnos, fuera de franja, profesional inactivo) se lista aparte.
+  const conGrilla = permiteTurnos(dia.modalidad) && dia.franjas.length > 0 && activos.length > 0;
+  const enGrilla = (t: Turno) =>
+    conGrilla && activos.some((p) => p.id === t.profesionalId) && cabeEnElDia({ ...t, duracionMin: duracion(t) }, dia);
+  const afuera = delDia.filter((t) => !enGrilla(t)).sort((a, b) => a.hora.localeCompare(b.hora));
   const nombreCliente = (t: Turno) => clientes.find((c) => c.id === t.clienteId)?.nombre ?? 'Cliente';
 
   return (
     <>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-surface pb-3">
+      {afuera.length > 0 && (
+        <section role="alert" className="space-y-2 rounded-2xl border-2 border-red-500 bg-surface p-4">
+          <h2 className="font-bold">Turnos fuera de horario ({afuera.length})</h2>
+          <p className="text-sm text-mute">Siguen reservados y el cliente va a venir. Tocá uno para cobrarlo o cancelarlo.</p>
+          <ul className="space-y-1">
+            {afuera.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => setTurnoSel(t.id)} className="w-full rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-sunken">
+                  <strong>{t.hora}</strong> · {nombreCliente(t)} · {servicios.find((s) => s.id === t.servicioId)?.nombre}
+                  {t.estado === 'atendido' ? ' · cobrado' : t.estado === 'ausente' ? ' · ausente' : ''}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {conGrilla && <div className="overflow-x-auto rounded-2xl border border-line bg-surface pb-3">
         <div className="min-w-[34rem]" style={{ display: 'grid', gridTemplateColumns: `${GUTTER} repeat(${activos.length}, minmax(9rem, 1fr))` }}>
           {/* encabezados */}
           <div className="border-b border-line" />
@@ -96,7 +120,7 @@ export function GrillaTurnos({ dia, hoy, agenda }: { dia: DiaResuelto; hoy: stri
               })}
 
               {delDia
-                .filter((t) => t.profesionalId === p.id)
+                .filter((t) => t.profesionalId === p.id && enGrilla(t))
                 .map((t) => {
                   const dur = duracion(t);
                   const llego = t.estado === 'llego';
@@ -131,7 +155,7 @@ export function GrillaTurnos({ dia, hoy, agenda }: { dia: DiaResuelto; hoy: stri
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       <NuevoTurnoDialog dia={dia} hueco={nuevo} agenda={agenda} onCerrar={() => setNuevo(null)} />
       <TurnoDialog turnoId={turnoSel} agenda={agenda} onCerrar={() => setTurnoSel(null)} />

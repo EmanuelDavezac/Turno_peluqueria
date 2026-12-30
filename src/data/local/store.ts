@@ -141,7 +141,7 @@ export const useStore = create<Estado>()(
       },
 
       setEstadoTurno: (id, estado) =>
-        set((s) => ({ turnos: s.turnos.map((t) => (t.id === id ? { ...t, estado } : t)) })),
+        set((s) => ({ turnos: s.turnos.map((t) => (t.id === id && (t.estado === 'reservado' || t.estado === 'llego') ? { ...t, estado } : t)) })),
 
       cobrarTurno: (id, medio, monto) => {
         const s = get();

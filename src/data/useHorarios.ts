@@ -1,6 +1,7 @@
 import { BACKEND } from '@/data/backend';
 import { useStore } from '@/data/local/store';
-import type { ConfigDia, DiaSemana, Excepcion, Franja, Modalidad, Turno } from '@/domain/types';
+import type { ConfigDia, DiaSemana, Excepcion, Franja, Modalidad } from '@/domain/types';
+import type { TurnoConContacto } from './supabase/horarios';
 import { useEscritor, type EstadoGuardado } from './escritor';
 import { listo, useCargar, type Cargable } from './recurso';
 
@@ -14,10 +15,13 @@ export interface HorariosVista {
   setDia(dia: DiaSemana, cambios: CambiosDia): void;
   /** Igual que `setDia` pero espera a que se guarde (y falla si no se pudo). Para cambios que van seguidos de otra acción. */
   setDiaYa(dia: DiaSemana, cambios: CambiosDia): Promise<void>;
-  addExcepcion(e: Omit<Excepcion, 'id'>): Promise<void>;
-  removeExcepcion(id: string): Promise<void>;
+  /** Una por fecha (un rango son varias). */
+  addExcepciones(es: Omit<Excepcion, 'id'>[]): Promise<void>;
+  /** Quita las de `desde` a `hasta`, ambas incluidas. */
+  removeExcepciones(desde: string, hasta: string): Promise<void>;
   /** Turnos que podría pisar un cambio de modalidad. En Supabase se piden en el momento. */
-  turnos(hoy: string): Promise<Turno[]>;
+  turnos(hoy: string): Promise<TurnoConContacto[]>;
+  nombreLocal(): Promise<string>;
   cancelarTurnos(ids: string[]): Promise<void>;
   guardado: EstadoGuardado;
   reintentarGuardado(): void;
@@ -33,9 +37,18 @@ function useHorariosLocal(): Cargable<HorariosVista> {
     excepciones: s.excepciones,
     setDia: s.setDia,
     setDiaYa: async (dia, cambios) => s.setDia(dia, cambios),
-    addExcepcion: async (e) => s.addExcepcion(e),
-    removeExcepcion: async (id) => s.removeExcepcion(id),
-    turnos: async () => useStore.getState().turnos,
+    addExcepciones: async (es) => es.forEach(s.addExcepcion),
+    removeExcepciones: async (desde, hasta) =>
+      s.excepciones.filter((x) => x.fecha >= desde && x.fecha <= hasta).forEach((x) => s.removeExcepcion(x.id)),
+    turnos: async () => {
+      const { turnos, clientes, servicios } = useStore.getState();
+      return turnos.map((t) => {
+        const c = clientes.find((x) => x.id === t.clienteId);
+        const duracionMin = t.duracionMin ?? servicios.find((x) => x.id === t.servicioId)?.duracionMin;
+        return { ...t, duracionMin, nombre: c?.nombre ?? 'Cliente', whatsapp: c?.whatsapp ?? '' };
+      });
+    },
+    nombreLocal: async () => useStore.getState().local.nombre,
     cancelarTurnos: async (ids) => s.cancelarTurnos(ids),
     guardado: { estado: 'ok' },
     reintentarGuardado: () => {},
@@ -68,15 +81,17 @@ function useHorariosSupabase(): Cargable<HorariosVista> {
         throw e;
       }
     },
-    addExcepcion: async (e) => {
-      const nueva = await (await api()).crearExcepcion(e);
-      setDatos((d) => ({ ...d, excepciones: [...d.excepciones.filter((x) => x.fecha !== nueva.fecha), nueva].sort(porFecha) }));
+    addExcepciones: async (es) => {
+      const nuevas = await (await api()).crearExcepciones(es);
+      const fechas = new Set(nuevas.map((n) => n.fecha));
+      setDatos((d) => ({ ...d, excepciones: [...d.excepciones.filter((x) => !fechas.has(x.fecha)), ...nuevas].sort(porFecha) }));
     },
-    removeExcepcion: async (id) => {
-      await (await api()).borrarExcepcion(id);
-      setDatos((d) => ({ ...d, excepciones: d.excepciones.filter((x) => x.id !== id) }));
+    removeExcepciones: async (desde, hasta) => {
+      await (await api()).borrarExcepciones(desde, hasta);
+      setDatos((d) => ({ ...d, excepciones: d.excepciones.filter((x) => x.fecha < desde || x.fecha > hasta) }));
     },
     turnos: async (hoy) => (await api()).turnosVivos(hoy),
+    nombreLocal: async () => (await import('./supabase/negocio')).leerNombreNegocio(),
     cancelarTurnos: async (ids) => (await api()).cancelarTurnos(ids),
     guardado,
     reintentarGuardado: () => escritor.reintentar(),

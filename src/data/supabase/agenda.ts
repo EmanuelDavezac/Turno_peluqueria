@@ -17,8 +17,6 @@ export interface DatosAgenda {
 const COLS_TURNO =
   'id, fecha, hora, profesional_id, servicio_id, cliente_id, estado, origen, duracion_min, clientes(id, nombre, whatsapp, notas)';
 
-/** Una escritura que no tocó ninguna fila es un fallo (RLS filtra en silencio, o el turno ya cambió). */
-const SIN_PERMISO = { code: '42501', message: 'ninguna fila afectada' };
 const TURNO_CAMBIO = { code: 'TURNO_CAMBIO', message: 'el turno ya cambió de estado' };
 
 export async function leerAgenda(fecha: string): Promise<DatosAgenda> {
@@ -51,9 +49,10 @@ export async function cambiarEstado(id: string, estado: Turno['estado']): Promis
     if (!data) throw TURNO_CAMBIO;
     return;
   }
-  const { data, error } = await supabase.from('turnos').update({ estado }).eq('id', id).select('id');
+  // Solo turnos vivos: desde una pantalla desactualizada no se puede revivir uno cancelado.
+  const { data, error } = await supabase.from('turnos').update({ estado }).eq('id', id).in('estado', ['reservado', 'llego']).select('id');
   if (error) throw error;
-  if (!data?.length) throw SIN_PERMISO;
+  if (!data?.length) throw TURNO_CAMBIO;
 }
 
 /** Marca atendido y registra el cobro, todo junto en la base. */
