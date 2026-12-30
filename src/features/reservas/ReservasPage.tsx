@@ -2,14 +2,12 @@ import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ModalidadBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { WhatsAppBubble } from '@/components/WhatsAppBubble';
 import { Pantalla } from '@/components/EstadoCarga';
 import { describirErrorReserva } from '@/data/errores';
 import { DIAS_VISIBLES, useReservas, type ReservasVista } from '@/data/useReservas';
 import { CUALQUIERA, slotsDisponibles, type Slot } from '@/domain/disponibilidad';
 import { getDia } from '@/domain/getDia';
 import { DIAS_NOMBRE, DIAS_ORDEN, formatFranjas, permiteTurnos } from '@/domain/modalidad';
-import { armarMensaje } from '@/domain/recordatorio';
 import type { ConfigDia, Turno } from '@/domain/types';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { fechaLarga, formatARS } from '@/lib/format';
@@ -178,11 +176,6 @@ function ReservasContenido({ v }: { v: ReservasVista }) {
 
   // ---------- Confirmación ----------
   if (turno && servicio) {
-    const prof = profesionales.find((p) => p.id === turno.profesionalId);
-    const mensaje = armarMensaje(v.plantilla, {
-      nombre: nombre.trim().split(' ')[0], local: local.nombre, dia: fechaLarga(turno.fecha),
-      hora: turno.hora, profesional: prof?.nombre ?? '',
-    });
     return (
       <PublicLayout>
         <div className="space-y-5 text-center">
@@ -192,10 +185,6 @@ function ReservasContenido({ v }: { v: ReservasVista }) {
             <p className="text-lg font-bold">{servicio.nombre}</p>
             <p className="first-letter:uppercase">{fechaLarga(turno.fecha)} · {turno.hora} hs</p>
             <p className="mt-2 font-semibold">{formatARS(servicio.precio)}</p>
-          </div>
-          <div className="text-left">
-            <p className="mb-2 text-sm font-semibold">Así va a ser tu recordatorio por WhatsApp (simulado)</p>
-            <WhatsAppBubble mensaje={mensaje} hora={turno.hora} />
           </div>
           <Button className="w-full py-3" onClick={reiniciar}>
             Sacar otro turno
