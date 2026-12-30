@@ -105,7 +105,7 @@ function CatalogoContenido({ c }: { c: CatalogoVista }) {
   return (
     <>
       {fallo && <AvisoError mensaje={fallo.mensaje} onReintentar={fallo.reintentar} onCerrar={() => setFallo(null)} />}
-      <Seccion id="equipo" titulo="Equipo" ayuda="El color identifica al profesional en la agenda. La comisión se usa en Reportes.">
+      <Seccion id="equipo" titulo="Equipo" ayuda="El color identifica al profesional en la agenda. La comisión se usa en Reportes. Si ya tiene turnos o cobros no se puede borrar: marcalo como inactivo.">
         <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
           {c.profesionales.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3 p-3">
@@ -129,6 +129,19 @@ function CatalogoContenido({ c }: { c: CatalogoVista }) {
                 />
                 <span className="w-14 text-sm text-mute">{p.activo ? 'Activo' : 'Inactivo'}</span>
               </div>
+              <button
+                type="button"
+                aria-label={`Borrar ${p.nombre}`}
+                title={c.profesionalEnUso(p.id) ? 'Tiene turnos o cobros: marcalo como inactivo' : 'Borrar profesional'}
+                // como el interruptor: no se puede quitar al único activo
+                disabled={c.profesionalEnUso(p.id) || (p.activo && activos <= 1)}
+                onClick={() => {
+                  if (window.confirm(`¿Borrar a ${p.nombre}?`)) void ejecutar(() => c.removeProfesional(p.id));
+                }}
+                className="rounded-lg p-2 text-mute hover:bg-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <Trash2 size={16} />
+              </button>
             </li>
           ))}
         </ul>

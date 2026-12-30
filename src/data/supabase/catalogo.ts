@@ -48,6 +48,13 @@ export async function guardarServicio(id: string, cambios: Partial<Omit<Servicio
   if (!data?.length) throw SIN_PERMISO;
 }
 
+/** Falla con `23503` si tiene turnos o cobros: borrarlo perdería el historial. */
+export async function borrarProfesional(id: string): Promise<void> {
+  const { data, error } = await supabase.from('profesionales').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw SIN_PERMISO;
+}
+
 /** Falla con `23503` si el servicio tiene turnos o cobros: la base es quien lo protege. */
 export async function borrarServicio(id: string): Promise<void> {
   const { data, error } = await supabase.from('servicios').delete().eq('id', id).select('id');

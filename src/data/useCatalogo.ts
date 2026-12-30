@@ -18,6 +18,9 @@ export interface CatalogoVista {
   addProfesional(): Promise<void>;
   addServicio(): Promise<void>;
   removeServicio(id: string): Promise<void>;
+  removeProfesional(id: string): Promise<void>;
+  /** Como `servicioEnUso`, para profesionales. */
+  profesionalEnUso(id: string): boolean;
   /** ¿Tiene turnos o cobros? Solo se sabe de antemano en la demo; en Supabase lo decide la base al borrar. */
   servicioEnUso(id: string): boolean;
   guardado: EstadoGuardado;
@@ -45,6 +48,8 @@ function useCatalogoLocal(): Cargable<CatalogoVista> {
     addServicio: async () => void s.addServicio(),
     removeServicio: async (id) => s.removeServicio(id),
     servicioEnUso: (id) => enUsoLocal(id, s.turnos, s.cobros),
+    removeProfesional: async (id) => s.removeProfesional(id),
+    profesionalEnUso: (id) => s.turnos.some((t) => t.profesionalId === id) || s.cobros.some((c) => c.profesionalId === id),
     guardado: { estado: 'ok' },
     reintentarGuardado: () => {},
   });
@@ -87,6 +92,11 @@ function useCatalogoSupabase(): Cargable<CatalogoVista> {
       setDatos((d) => ({ ...d, servicios: d.servicios.filter((x) => x.id !== id) }));
     },
     servicioEnUso: () => false,
+    removeProfesional: async (id) => {
+      await (await api()).borrarProfesional(id);
+      setDatos((d) => ({ ...d, profesionales: d.profesionales.filter((x) => x.id !== id) }));
+    },
+    profesionalEnUso: () => false,
     guardado,
     reintentarGuardado: () => escritor.reintentar(),
   });

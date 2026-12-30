@@ -46,6 +46,7 @@ interface Estado extends HorariosRepo {
   updateCliente(id: string, c: Partial<Omit<Cliente, 'id'>>): void;
   addProfesional(): Profesional;
   updateProfesional(id: string, c: Partial<Omit<Profesional, 'id'>>): void;
+  removeProfesional(id: string): void;
   addServicio(): Servicio;
   updateServicio(id: string, c: Partial<Omit<Servicio, 'id'>>): void;
   removeServicio(id: string): void;
@@ -118,6 +119,8 @@ export const useStore = create<Estado>()(
       },
       updateProfesional: (id, c) =>
         set((s) => ({ profesionales: s.profesionales.map((x) => (x.id === id ? { ...x, ...c } : x)) })),
+
+      removeProfesional: (id) => set((s) => ({ profesionales: s.profesionales.filter((x) => x.id !== id) })),
 
       addServicio: () => {
         const sv: Servicio = { id: uid('s'), nombre: 'Nuevo servicio', duracionMin: 30, precio: 10000 };
