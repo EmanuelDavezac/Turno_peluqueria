@@ -65,17 +65,17 @@ Se elige con `VITE_BACKEND` en `.env.local` (ver `.env.example`):
 
 **Atención:** `.env.example` viene con `supabase` y la URL del proyecto remoto. Con esa configuración, lo que se cargue o cancele desde tu máquina es real. Para probar sin riesgo, usar `VITE_BACKEND=local`.
 
-## Publicar en Cloudflare Pages
+## Publicar en Cloudflare Workers
 
-Workers & Pages → Create → Pages → conectar el repo de GitHub.
+Workers & Pages → Create → conectar el repo de GitHub. La configuración está en `wrangler.jsonc`.
 
 | Ajuste | Valor |
 |---|---|
 | Rama de producción | `main` |
 | Build command | `npm run build` |
-| Output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
 
-Variables (producción y preview), antes del primer build:
+Variables, en Settings → **Builds** → Variables and secrets (no en las de runtime):
 
 | Variable | Valor |
 |---|---|
@@ -83,7 +83,7 @@ Variables (producción y preview), antes del primer build:
 | `VITE_SUPABASE_URL` | la URL del proyecto |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | la publishable key (nunca la `service_role`) |
 
-La versión de Node sale de `.node-version`. No hace falta `_redirects`: sin un `404.html`, Pages ya devuelve `index.html` en `/reservas` y `/panel`. Los previews usan la base real.
+La versión de Node sale de `.node-version`. Las rutas como `/reservas` y `/panel` las resuelve `not_found_handling` en `wrangler.jsonc`.
 
 Después del primer deploy, en Supabase → Authentication → URL Configuration: poner la nueva URL como *Site URL* y agregar `https://<dominio>/panel` a *Redirect URLs*.
 
