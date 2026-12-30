@@ -65,6 +65,28 @@ Se elige con `VITE_BACKEND` en `.env.local` (ver `.env.example`):
 
 **Atención:** `.env.example` viene con `supabase` y la URL del proyecto remoto. Con esa configuración, lo que se cargue o cancele desde tu máquina es real. Para probar sin riesgo, usar `VITE_BACKEND=local`.
 
+## Publicar en Cloudflare Pages
+
+Workers & Pages → Create → Pages → conectar el repo de GitHub.
+
+| Ajuste | Valor |
+|---|---|
+| Rama de producción | `main` |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+
+Variables (producción y preview), antes del primer build:
+
+| Variable | Valor |
+|---|---|
+| `VITE_BACKEND` | `supabase` |
+| `VITE_SUPABASE_URL` | la URL del proyecto |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | la publishable key (nunca la `service_role`) |
+
+La versión de Node sale de `.node-version`. No hace falta `_redirects`: sin un `404.html`, Pages ya devuelve `index.html` en `/reservas` y `/panel`. Los previews usan la base real.
+
+Después del primer deploy, en Supabase → Authentication → URL Configuration: poner la nueva URL como *Site URL* y agregar `https://<dominio>/panel` a *Redirect URLs*.
+
 ## Base de datos
 
 Migraciones, comandos (`db:start`, `db:reset`, `db:test`) y modelo de seguridad: `supabase/README.md`.
